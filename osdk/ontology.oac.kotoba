@@ -1,0 +1,116 @@
+; Pure Kotoba S-form Companion Ontology for cloud-itonami/app-itonami-cloud-itonami-isco-1349
+; Conforms to kotoba/oac/v1 S-form (zero EDN reader tags, Data != Authority).
+; Primary executable OSDK SSOT: osdk/ontology.mts + osdk/runtime.mts
+
+(ontology cloud.itonami.professionalservicespractice.ontology
+  (:version 1)
+  (:schema-version "kotoba/oac/v1")
+  (:status :active-companion)
+  (:as-of "2026-12-15")
+  (:authority "cloud-itonami/app-itonami-cloud-itonami-isco-1349")
+  (:iri-base "https://itonami.cloud/ns/professional-services-practice#")
+
+  (class :professional-services-practice/EngagementRecord
+    (:extends [:kotoba/Resource])
+    (:implements [:professional-services-practice/DomainGovernedArtifact])
+    (:primary-key :professional-services-practice/entityId)
+    (:required [:professional-services-practice/entityId :professional-services-practice/patronName :professional-services-practice/serviceScope :professional-services-practice/engagementStatus :professional-services-practice/startDate :professional-services-practice/budgetAmount :professional-services-practice/isActive])
+    (:invariant "A governor gate at level :high or :safety-critical must never be auto-approved; only the independent Professional Services Governor may appr")
+    (:meaning "governance"))
+
+  (class :professional-services-practice/ComplianceChecklist
+    (:extends [:kotoba/Resource])
+    (:implements [:professional-services-practice/DomainGovernedArtifact])
+    (:primary-key :professional-services-practice/entityId)
+    (:required [:professional-services-practice/entityId :professional-services-practice/checklistTitle :professional-services-practice/regulatoryFramework :professional-services-practice/completionPercentage :professional-services-practice/lastWalkthrough :professional-services-practice/isCompliant])
+    (:invariant "Once an audit ledger entry is sealed (isImmutable = true), no subsequent action may modify its properties or append to it.")
+    (:meaning "accountability"))
+
+  (class :professional-services-practice/DocumentScanBatch
+    (:extends [:kotoba/Resource])
+    (:implements [:professional-services-practice/DomainGovernedArtifact])
+    (:primary-key :professional-services-practice/entityId)
+    (:required [:professional-services-practice/entityId :professional-services-practice/batchLabel :professional-services-practice/documentCount :professional-services-practice/scannedCount :professional-services-practice/scanStartedAt :professional-services-practice/scanCompletedAt :professional-services-practice/robotId])
+    (:invariant "The document-handling robot may only propose actions; all :high and :safety-critical actions require explicit governor gate approval before")
+    (:meaning "execution"))
+
+  (class :professional-services-practice/GovernorGate
+    (:extends [:kotoba/Resource])
+    (:implements [:professional-services-practice/DomainGovernedArtifact])
+    (:primary-key :professional-services-practice/entityId)
+    (:required [:professional-services-practice/entityId :professional-services-practice/gateLevel :professional-services-practice/gateStatus :professional-services-practice/governorId :professional-services-practice/decisionTimestamp :professional-services-practice/isApproved])
+    (:invariant "An engagement record may transition from active to completed or suspended, but never from completed back to active without a new engagement")
+    (:meaning "process"))
+
+  (class :professional-services-practice/AuditLedgerEntry
+    (:extends [:kotoba/Resource])
+    (:implements [:professional-services-practice/DomainGovernedArtifact])
+    (:primary-key :professional-services-practice/entityId)
+    (:required [:professional-services-practice/entityId :professional-services-practice/actionDescription :professional-services-practice/actorId :professional-services-practice/occurredAt :professional-services-practice/ledgerIndex :professional-services-practice/isImmutable])
+    (:invariant "A compliance checklist must have at least one robot walkthrough recorded within the current calendar quarter if isCompliant is true.")
+    (:meaning "compliance"))
+
+  (class :professional-services-practice/PatronProfile
+    (:extends [:kotoba/Resource])
+    (:implements [:professional-services-practice/DomainGovernedArtifact])
+    (:primary-key :professional-services-practice/entityId)
+    (:required [:professional-services-practice/entityId :professional-services-practice/businessName :professional-services-practice/industrySector :professional-services-practice/registrationDate :professional-services-practice/annualRevenue :professional-services-practice/isActivePatron])
+    (:invariant "Data != Authority; requires VALIDATE_ONLY before execution.")
+    (:meaning "A profile record for a small-business patron served by the independent professional-services practice."))
+
+  (relation :professional-services-practice/engagementHasComplianceChecklist
+    (:from :professional-services-practice/EngagementRecord)
+    (:to :professional-services-practice/ComplianceChecklist)
+    (:foreign-key :professional-services-practice/entityId))
+
+  (relation :professional-services-practice/engagementHasPatron
+    (:from :professional-services-practice/EngagementRecord)
+    (:to :professional-services-practice/PatronProfile)
+    (:foreign-key :professional-services-practice/entityId))
+
+  (relation :professional-services-practice/complianceChecklistRequiresGovernorGate
+    (:from :professional-services-practice/ComplianceChecklist)
+    (:to :professional-services-practice/GovernorGate)
+    (:foreign-key :professional-services-practice/entityId))
+
+  (relation :professional-services-practice/documentScanBatchBelongsToEngagement
+    (:from :professional-services-practice/DocumentScanBatch)
+    (:to :professional-services-practice/EngagementRecord)
+    (:foreign-key :professional-services-practice/entityId))
+
+  (relation :professional-services-practice/auditLedgerEntryReferencesGovernorGate
+    (:from :professional-services-practice/AuditLedgerEntry)
+    (:to :professional-services-practice/GovernorGate)
+    (:foreign-key :professional-services-practice/entityId))
+
+  (action :professional-services-practice/initiate-document-scan-batch
+    (:target :professional-services-practice/DocumentScanBatch)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Creates a new document scan batch and dispatches it to the document-handling robot for processing patron records."))
+
+  (action :professional-services-practice/approve-governor-gate
+    (:target :professional-services-practice/GovernorGate)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Records the Professional Services Governor's approval decision on a pending governance gate, allowing the associated action to proceed."))
+
+  (action :professional-services-practice/complete-compliance-walkthrough
+    (:target :professional-services-practice/ComplianceChecklist)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Marks a compliance checklist walkthrough as completed by the robot, updating the completion percentage and compliance status."))
+
+  (action :professional-services-practice/seal-audit-ledger-entry
+    (:target :professional-services-practice/AuditLedgerEntry)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Marks an audit ledger entry as immutable, preventing further modification and ensuring the integrity of the practice's audit trail."))
+
+  (action :professional-services-practice/register-patron-profile
+    (:target :professional-services-practice/PatronProfile)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Registers a new small-business patron in the practice system, creating their profile record for future engagement tracking."))
+
+)
